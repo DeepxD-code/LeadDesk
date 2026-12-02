@@ -189,7 +189,10 @@ def test_meeting_create_list_edit_cancel_round_trip(interviewer, monkeypatch):
     monkeypatch.setattr(google_calendar, "create_meeting", fake_create)
     monkeypatch.setattr(google_calendar, "update_meeting", fake_update)
     monkeypatch.setattr(google_calendar, "delete_meeting", fake_delete)
-    body = {"summary": "Team sync", "start": "2026-12-01T10:00", "end": "2026-12-01T10:30",
+    soon = datetime.now() + timedelta(days=1)
+    start = soon.replace(hour=10, minute=0, second=0, microsecond=0)
+    body = {"summary": "Team sync", "start": start.isoformat(timespec="minutes"),
+            "end": (start + timedelta(minutes=30)).isoformat(timespec="minutes"),
             "attendees": "a@example.com", "calendar_id": "team@example.com", "meet": True}
     created = interviewer.post("/api/iv/google/meeting", json=body)
     assert created.status_code == 200
