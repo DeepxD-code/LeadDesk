@@ -86,11 +86,17 @@ Never delete the database to pick up a column mid-demo.
 ### b. Model and write path — `app/tasks.py` (6 min)
 
 - `TaskIn`: add `client: str = Field(default="", max_length=80)`
-- `TaskPatch`: add `client: str | None = None`
+- `TaskPatch`: add `client: str | None = Field(default=None, max_length=80)`
 - `create_task()`: add `client` to the INSERT column list **and** to the params tuple
 - `update_task()`: nothing. It loops over `body.model_dump(exclude_none=True)`, writes each
   field generically, and logs it through `_event()` automatically.
 - `TASK_SELECT` uses `t.*`, so the read path already returns it.
+
+> **The trap that cost us a debug cycle in the rehearsal:** if you add the field to `TaskIn` and
+> forget `TaskPatch`, editing a task returns **HTTP 200 and silently does nothing** — pydantic drops
+> unknown fields, so `changes` is empty and no event is written. The UI looks broken and the API
+> looks fine. Always PATCH the new field once and check the history event appears
+> (`edited client`).
 
 ### c. Read path (2 min)
 
@@ -121,6 +127,27 @@ Then click: create a task with the field, reopen it, edit it, reload the page. I
 reload it is really in the database.
 
 **Total ≈ 35 minutes.** Every other estimate in §4 is built from this.
+
+### Measured rehearsal (2 Dec 2026)
+
+Branch `rehearsal/client-field` (local, unmerged), same change as above, start to green:
+
+| Step | Elapsed |
+|---|---|
+| Branch + read the four files | 1 min |
+| `db.py` — table column + guarded `ALTER` | 2 min |
+| `tasks.py` — `TaskIn`, `TaskPatch`, INSERT | 3 min |
+| `app.js` — form field + detail row | 2 min |
+| `seed.py` — clients on all 121 demo tasks | 2 min |
+| Verify: `node --check`, `pytest tests/test_smoke.py` (48 tests) | 2 min |
+
+**Total 4 min 36 s**, including a 1 min 56 s test run and one caught defect. Verified end to end:
+121/121 seeded tasks carry a client, create → PATCH → reload returns the new value, and the
+history shows `edited client`.
+
+Honest reading: that is a machine typing, not two people under pressure. Budget 20–25 minutes for
+the same change by hand — which means the 35-minute slot in §1 holds, with room for the panel to
+change its mind once.
 
 ---
 
