@@ -147,10 +147,12 @@ app/
   seed.py         the demo data
 static/           the whole UI: index.html, app.js, styles.css, book.html
 sample_data/      the 3 SOPs, 10 HR documents (4 scans), test questions
-scripts/          make_samples.py, eval_sop.py, reset_password.py
+scripts/          build_deck.py, capture_screens.py, eval_sop.py, eval_answers.py,
+                  make_samples.py, reset_password.py, backup-vault.ps1
 deploy/           Caddyfile and the production compose file
 docs/             USER_GUIDE.md, SECURITY_NOTE.md, DESIGN.md, DEPLOY.md,
-                  PITCH.md, REVIEW.md, screenshots/
+                  PITCH.md, REVIEW.md, FINALE_CHANGE_ROUND.md, LOCAL_MODEL.md,
+                  SOP_ANSWERS.md, LeadDesk-IMS-2026.pptx, screenshots/
 ```
 
 `data/` and `secrets/` are created on first run and are not in git. `data/` holds the database and the encrypted
@@ -198,6 +200,8 @@ together, firewall, troubleshooting, and the demo-day checklist.
 | File | For |
 |---|---|
 | [`docs/PITCH.md`](docs/PITCH.md) | the three-minute script, the numbers, and the questions judges ask |
+| [`docs/LeadDesk-IMS-2026.pptx`](docs/LeadDesk-IMS-2026.pptx) | the 8-slide finale deck, with speaker notes; built by `scripts/build_deck.py` |
+| [`docs/FINALE_CHANGE_ROUND.md`](docs/FINALE_CHANGE_ROUND.md) | the three-hour change round: clock plan, intake protocol, rehearsed recipe |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | laptop, VPS and hosted deployment; operations |
 | [`docs/REVIEW.md`](docs/REVIEW.md) | the full checkup: what was verified, what was fixed, what is a deliberate trade-off |
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | one page, no jargon, for the person using it |

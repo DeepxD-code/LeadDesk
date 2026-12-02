@@ -249,12 +249,20 @@ Then one screenshot, taken **after** the change, annotated with the elapsed time
 - [ ] `nvidia-smi --query-gpu=memory.used --format=csv` shows ~3.9 GB while answering. **0 MiB means
       Ollama is on the Radeon iGPU** - set `HIP_VISIBLE_DEVICES=-1` / `ROCR_VISIBLE_DEVICES=-1`
       and restart it; the RTX 4050 does 51 tok/s against the iGPU's 21.
-- [ ] Pristine database copy: `Copy-Item data\leaddesk.db data\leaddesk.pristine.db`
-      — restore with a copy, never a reseed, if a demo goes wrong
+- [ ] **Re-seed on the morning, then take the pristine copy.** Deadlines are seeded relative to
+      the moment of seeding, so a database seeded days earlier goes stale: the copy from 27 Nov
+      showed 78 overdue and 0 due today by 2 Dec. A fresh seed is deterministic
+      (`random.Random(5)`) and gives 121 tasks, 13 overdue, 28 due today, 20 people, 2 over the
+      line. Delete `data\leaddesk.db*`, start once with `SEED_DEMO=1`, then
+      `Copy-Item data\leaddesk.db data\leaddesk.pristine.db` — restore with a copy, never a
+      reseed, if a demo goes wrong
 - [ ] Run §3 once on a throwaway branch and **time it**. If it takes 50 minutes, you have a
       planning problem now rather than a demo problem later
 - [ ] Confirm the app works with Wi-Fi off (`index.html` has no CDN references — keep it that way)
-- [ ] Deck pre-built with slide 6 as an empty shell, so the round is filling four bullets
+- [ ] Deck pre-built with slide 6 as an empty shell, so the round is filling four bullets.
+      Rebuild with `python scripts/build_deck.py` (8 slides, speaker notes) and re-export to check
+      the layout; screenshots come from `python scripts/capture_screens.py` against a running app,
+      so refresh them after a re-seed or any UI change
 - [ ] Print §2 and §3 on one page
 - [ ] Decide the three roles: intake talker, coder, deck owner
 
