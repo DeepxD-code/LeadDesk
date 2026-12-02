@@ -244,8 +244,11 @@ Then one screenshot, taken **after** the change, annotated with the elapsed time
 - [ ] Branch `finale` off `main`, clean working tree, no stashes
 - [ ] `docker compose build` warmed so the image is cached; `docker compose up -d` verified
 - [ ] `ollama pull qwen3.5:4b-q4_K_M`, then one throwaway question so the model is resident in RAM
-      (first answer is 15–20 s cold, under 3 s warm). See `docs/LOCAL_MODEL.md` — the 3B refuses
-      two of three SOP questions the documents do answer; the 4B answers all three.
+      (first answer 10-70 s cold, under 3 s warm). See `docs/LOCAL_MODEL.md` - the 3B refused
+      five of six SOP questions the documents answer; the 4B answered six of six.
+- [ ] `nvidia-smi --query-gpu=memory.used --format=csv` shows ~3.9 GB while answering. **0 MiB means
+      Ollama is on the Radeon iGPU** - set `HIP_VISIBLE_DEVICES=-1` / `ROCR_VISIBLE_DEVICES=-1`
+      and restart it; the RTX 4050 does 51 tok/s against the iGPU's 21.
 - [ ] Pristine database copy: `Copy-Item data\leaddesk.db data\leaddesk.pristine.db`
       — restore with a copy, never a reseed, if a demo goes wrong
 - [ ] Run §3 once on a throwaway branch and **time it**. If it takes 50 minutes, you have a
