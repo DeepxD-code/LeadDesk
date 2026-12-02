@@ -6,11 +6,10 @@ Writes docs/LeadDesk-IMS-2026.pptx. Numbers come from a freshly seeded demo data
 (see docs/FINALE_CHANGE_ROUND.md: re-seed on the morning so deadlines are relative).
 """
 import os
-import sys
 
 from pptx import Presentation
 from pptx.dml.color import RGBColor
-from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.enum.text import PP_ALIGN
 from pptx.util import Emu, Inches, Pt
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -448,7 +447,7 @@ def build():
              "previous slides is already running; the pilot is the only missing ingredient.")
 
     prs.save(OUT)
-    print("wrote", OUT, "slides:", len(prs.slides.__iter__.__self__._sldIdLst))
+    print("wrote", OUT, "slides:", sum(1 for _ in prs.slides))
 
 
 if __name__ == "__main__":
