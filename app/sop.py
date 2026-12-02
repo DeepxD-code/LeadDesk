@@ -300,17 +300,19 @@ SYSTEM_PROMPT = """You are a careful back-office SOP assistant. Answer using ONL
 Return JSON: {"found": true|false, "answer": "...", "sources": [excerpt numbers used]}
 
 Rules:
-- found=true only when the excerpts clearly contain the answer. Do not use outside knowledge or guess.
-- "answer" MUST be a point-wise list, one point per line, using "1. ", "2. ", "3. ".
-  Give 2-5 points. Each point is one action or one fact. Never write a paragraph. No preamble.
-- Put the decision or first action first, then the remaining steps in the order the SOP gives them.
-- For a policy question (who approves, what limit), point 1 states the rule and the next points state its conditions.
-- Never use a section title or document heading as a point; state the rule or action itself.
-- Copy codes, amounts, form names, times, role titles, and thresholds exactly as written in the SOP.
-- If multiple excerpts are relevant, synthesize them using only what they state.
-- "sources" must list the excerpt numbers you actually used (e.g. [1] or [1,2]).
-- Never put a bare number, "3.", or a source reference inside "answer"; numbers belong only in "sources".
-- found=false when the excerpts do not contain the answer. Set answer to "" and sources to []."""
+- found=true only when the excerpts clearly contain the answer. Never guess or use outside knowledge.
+- "answer" is a numbered list, one point per line, written as "1. ", "2. ", "3. ". No preamble, no closing
+  remark, no paragraph.
+- List every step the excerpts give for this question, in the order the SOP gives them. Do not stop at the
+  first step.
+- Include the detail each step carries: template codes, form names, amounts, role titles, time limits and
+  follow-up deadlines are part of the step, never dropped.
+- If the excerpts list cases or thresholds, answer with the single row that matches the amount asked. Re-read
+  the amount in the question before choosing, and do not answer with a neighbouring row.
+- Never use a section title or document heading as a point.
+- Copy codes, amounts, form names, times and role titles exactly as written.
+- "sources" lists the excerpt numbers actually used, e.g. [1] or [1,2].
+- found=false when the excerpts do not contain the answer: answer "" and sources []."""
 
 _ABBREV = ("e.g.", "i.e.", "etc.", "Rs.", "No.", "Mr.", "Ms.", "Mrs.", "Dr.", "vs.", "approx.")
 
@@ -376,8 +378,10 @@ def _src(h, ref):
 
 
 def _translate_answer(text, lang):
-    return llm.chat(f"Translate the text into simple {LANG_NAMES[lang]}. Keep codes, numbers, amounts, form names and "
-                    "role titles exactly as written (in Latin script). Output only the translation.",
+    return llm.chat(f"Translate the text into simple {LANG_NAMES[lang]}. Translate faithfully: do not add, drop, "
+                    "reorder or correct anything, and do not change which amount, limit or role applies. Keep codes, "
+                    "numbers, amounts, form names and role titles exactly as written (in Latin script), and keep the "
+                    "numbered list. Output only the translation.",
                     text, temperature=0.0, max_tokens=400)
 
 
@@ -388,6 +392,17 @@ def _extractive(base, use, lang, note=""):
                 sources=[_src(h, 1)])
 
 
+def _choose_route(scored):
+    """Return the first variant that clears the gate, else the best-scoring one.
+
+    Callers pass the model's English first when it exists. The model's sentence wins
+    even on an equal retrieval score: the lexicon is a bag of mapped terms, so it can
+    score the same while reading as nonsense ("₹10,000 above refund who approve is ?")
+    and pull the model onto the wrong row of a threshold table.
+    """
+    return next((v for v in scored if v[0] >= MIN_SCORE), max(scored, key=lambda v: v[0]))
+
+
 def answer_question(question: str):
     """Returns dict(answer, sources, status, top_score, mode, language, english)."""
     lang = detect_language(question)
@@ -396,8 +411,11 @@ def answer_question(question: str):
 
     if lang != "en":
         # Two routes to English: the deterministic lexicon always works, the model
-        # translates better when it is running. Whichever retrieves a better section
-        # wins, so the assistant never stalls just because no model is installed.
+        # translates better when it is running (it keeps word order and grammar; the
+        # lexicon is a bag of mapped terms). Prefer the model's version whenever it
+        # still retrieves a section above the gate, and keep the lexicon as the
+        # offline fallback, so the assistant never stalls just because no model is
+        # installed.
         variants = [("lexicon", lexicon.lexicon_to_english(question))]
         if st["online"]:
             try:
@@ -406,13 +424,11 @@ def answer_question(question: str):
                     variants.insert(0, ("model", model_version))
             except Exception:  # noqa: BLE001 - fall back to the lexicon
                 pass
-        best = None
+        scored = []
         for how, eng in variants:
             h, c = INDEX.search(eng)
-            s = h[0]["score"] if h else 0.0
-            if best is None or s > best[0]:
-                best = (s, how, eng, h, c)
-        _, translated_by, english, hits, codes = best
+            scored.append((h[0]["score"] if h else 0.0, how, eng, h, c))
+        _, translated_by, english, hits, codes = _choose_route(scored)
     else:
         translated_by = None
         hits, codes = INDEX.search(english)
@@ -444,7 +460,10 @@ def answer_question(question: str):
     except Exception:  # noqa: BLE001 - model offline / bad JSON: still help the user
         return _extractive(base, use, lang)
     answer = answer_text(data.get("answer")).strip()
-    found = bool(data.get("found")) and len(re.sub(r"\[\d+\]", "", answer).strip()) > 8
+    # A short but real answer ("DP-07", "6:00 PM IST") must survive; only an answer that is
+    # nothing but a list marker or punctuation means the model had nothing to say.
+    bare = re.sub(r"^\s*(?:\d+[.)]|[-*•])\s*", "", answer, flags=re.M)
+    found = bool(data.get("found")) and len(re.sub(r"\[\d+\]", "", bare).strip()) > 1
     if not found:
         if top >= STRONG_MATCH:
             # Very strong retrieval match but the model hesitated: show the section itself rather than nothing.
